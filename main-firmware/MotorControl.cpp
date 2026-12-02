@@ -139,8 +139,9 @@ void MotorControl::updatePosition(int16_t left_speed, int16_t right_speed) {
     return;
   }
   
-  // Skip updates if dt is too small or too large (prevent wild jumps)
-  if (dt < 0.001f || dt > 0.1f) {
+  // A second call within the same millisecond has nothing to add. A long step is kept:
+  // the motors run on between commands, so a loop slower than 10 Hz still moves the base.
+  if (dt < 0.001f) {
     _lastUpdateTime = current_time;
     return;
   }
