@@ -21,6 +21,9 @@
 #define CMD_CALIBRATE 0x04
 #define CMD_RESET 0x05
 
+// Stop the base when the Jetson stops sending moves (same 0.5 s as its own deadman)
+#define MOVE_COMMAND_TIMEOUT_MS 500
+
 // Response definitions (MCU → Jetson)
 #define RESP_MOVE 0x81      // Position feedback
 #define RESP_STATUS 0x83    // Health data
@@ -76,6 +79,7 @@ uint8_t response_buffer[8];
 bool response_ready = false;
 int16_t latestSpeedCmd = 0;
 int16_t latestTurnCmd = 0;
+unsigned long lastMoveCmdTime = 0;
 
 // Reset Variables
 uint8_t reset_target = RESET_NONE;
@@ -383,6 +387,7 @@ void processCommand() {
     
     latestSpeedCmd = speed;
     latestTurnCmd = turn;
+    lastMoveCmdTime = millis();
 
     Serial.print("Move command - Speed: ");
     Serial.print(speed);
@@ -537,6 +542,10 @@ void loop() {
   // Process any received I2C commands
   processCommand();
   
+  if (millis() - lastMoveCmdTime > MOVE_COMMAND_TIMEOUT_MS) {
+    latestSpeedCmd = 0;
+    latestTurnCmd = 0;
+  }
   motorControl.executeCommand(latestSpeedCmd, latestTurnCmd);
   // Process motor feedback to get actual RPM data
   motorControl.processFeedback();
